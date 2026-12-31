@@ -56,6 +56,20 @@ export const en: Dictionary = {
   deleteCategoryBody: (count) =>
     `This removes ${count === 1 ? "its 1 item" : `all ${count} items`} in this category from the list. You can't undo it.`,
   deleteCategoryConfirm: "Yes, delete it",
+  share: {
+    open: "Share and sync",
+    synced: "Synced ✓",
+    intro:
+      "Keep this list the same on your other devices, or with someone you shop with. Anyone who has the link can see and change this list.",
+    start: "Turn on sync",
+    starting: "Turning on…",
+    linkIntro: "Open this link on another phone or computer to use the same list there. Changes show up within seconds.",
+    linkLabel: "Link to this list",
+    copy: "Copy link",
+    copied: "Copied",
+    stop: "Stop syncing on this device",
+    problem: "Couldn't reach the shared list. Your changes are kept here and sent when the connection is back.",
+  },
   prices: {
     open: "Compare prices",
     close: "Hide prices",

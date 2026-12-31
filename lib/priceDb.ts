@@ -2,31 +2,14 @@
 // MongoDB. Never import this from a client component: it reads the secret MONGODB_URI.
 // The app only READS prices; it never scrapes or writes them.
 
-import { MongoClient, type Db } from "mongodb";
+import type { Db } from "mongodb";
 import { CHAINS, STALE_AFTER_DAYS, type ChainId, type ChainVerdict, type ProductHit } from "./chains";
+import { getClient, MissingDbError, PRICE_DB } from "./mongo";
 
-export class MissingDbError extends Error {
-  constructor() {
-    super("MONGODB_URI is not set");
-  }
-}
-
-// One client per server instance, reused across requests (and across hot reloads in dev).
-const globalForMongo = globalThis as unknown as { mongoClient?: Promise<MongoClient> };
+export { MissingDbError };
 
 async function getDb(): Promise<Db> {
-  const uri = process.env.MONGODB_URI?.trim();
-  if (!uri) throw new MissingDbError();
-  // A failed connection (wrong password, network) must not stay cached, or every later request
-  // on this server instance would fail too: forget it so the next request tries again.
-  globalForMongo.mongoClient ??= new MongoClient(uri, { serverSelectionTimeoutMS: 10000 })
-    .connect()
-    .catch((err) => {
-      globalForMongo.mongoClient = undefined;
-      throw err;
-    });
-  const client = await globalForMongo.mongoClient;
-  return client.db(process.env.MONGODB_DB || "price_portal");
+  return (await getClient()).db(PRICE_DB());
 }
 
 // Only the reference branch of each chain counts (other branches' rows are not comparable).

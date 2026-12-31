@@ -25,6 +25,8 @@ export type ShoppingListData = {
   name: string;
   items: Item[];
   chain?: ChainId | null; // compare prices at this chain only (null/missing = all chains)
+  // Set when the list is shared between devices: its sync code and the last version seen.
+  sync?: { code: string; version: number };
 };
 
 export const MIN_QUANTITY = 1;

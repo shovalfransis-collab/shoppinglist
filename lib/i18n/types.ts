@@ -55,6 +55,20 @@ export type Dictionary = {
   deleteCategoryTitle: (name: string) => string;
   deleteCategoryBody: (count: number) => string;
   deleteCategoryConfirm: string;
+  // Share a list between devices
+  share: {
+    open: string;
+    synced: string;
+    intro: string;
+    start: string;
+    starting: string;
+    linkIntro: string;
+    linkLabel: string;
+    copy: string;
+    copied: string;
+    stop: string;
+    problem: string;
+  };
   // Price comparison (prices come from the nightly scan of three chains)
   prices: {
     open: string;
