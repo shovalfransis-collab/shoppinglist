@@ -5,6 +5,7 @@ import { dictionaries, getCurrentLocale } from "@/lib/i18n";
 import { loadLists, saveLists, MAX_LIST_NAME, type Item, type ShoppingListData } from "@/lib/storage";
 import ListPicker from "./ListPicker";
 import ListView from "./ListView";
+import type { ChainId } from "@/lib/chains";
 
 // Owns all the lists. Always opens on the picker; opening a list shows it with a back button.
 export default function ShoppingApp() {
@@ -53,6 +54,10 @@ export default function ShoppingApp() {
     setLists((prev) => prev.map((l) => (l.id === listId ? { ...l, items: updater(l.items) } : l)));
   }
 
+  function setListChain(listId: string, chain: ChainId | null) {
+    setLists((prev) => prev.map((l) => (l.id === listId ? { ...l, chain } : l)));
+  }
+
   if (!loaded) return null;
 
   const active = lists.find((l) => l.id === activeId);
@@ -62,6 +67,7 @@ export default function ShoppingApp() {
         key={active.id}
         list={active}
         updateItems={(updater) => updateItems(active.id, updater)}
+        setChain={(chain) => setListChain(active.id, chain)}
         onBack={goBack}
       />
     );

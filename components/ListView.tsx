@@ -3,7 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 import { CATEGORIES, FALLBACK_CATEGORY } from "@/lib/categories";
 import { useLocale, useT, type ErrorCode } from "@/lib/i18n";
-import { MAX_QUANTITY, MIN_QUANTITY, type Item, type ShoppingListData } from "@/lib/storage";
+import { loadMatches, matchFor, MAX_QUANTITY, MIN_QUANTITY, type Item, type ShoppingListData } from "@/lib/storage";
+import type { ChainId } from "@/lib/chains";
 import { itemKey, parseItem } from "@/lib/parseItem";
 import ConfirmDialog from "./ConfirmDialog";
 import LanguageSwitch from "./LanguageSwitch";
@@ -20,10 +21,12 @@ function splitInput(text: string): string[] {
 export default function ListView({
   list,
   updateItems,
+  setChain,
   onBack,
 }: {
   list: ShoppingListData;
   updateItems: (updater: (items: Item[]) => Item[]) => void;
+  setChain: (chain: ChainId | null) => void;
   onBack: () => void;
 }) {
   const items = list.items;
@@ -45,6 +48,7 @@ export default function ListView({
 
     // Same item typed again ("zucchini", then "3 zucchinis") is merged into one row.
     const bumps = new Map<string, number>(); // existing item id -> extra quantity
+    const matches = loadMatches(); // products picked for these names before (price comparison)
     const fresh: Item[] = []; // genuinely new items
     for (const { name, quantity } of typed) {
       const key = itemKey(name);
@@ -55,7 +59,7 @@ export default function ListView({
       } else if (sameBatch) {
         sameBatch.quantity = Math.min(MAX_QUANTITY, sameBatch.quantity + quantity);
       } else {
-        fresh.push({ id: crypto.randomUUID(), name, category: null, done: false, quantity });
+        fresh.push({ id: crypto.randomUUID(), name, category: null, done: false, quantity, ...matchFor(name, matches) });
       }
     }
 
@@ -202,7 +206,7 @@ export default function ListView({
       </header>
 
       <main className="flex-1 pb-36">
-        {items.length > 0 && <PriceCompare items={items} updateItems={setItems} />}
+        {items.length > 0 && <PriceCompare items={items} updateItems={setItems} chain={list.chain ?? null} setChain={setChain} />}
         {items.length === 0 && (
           <p className="mt-10 max-w-sm text-lg text-muted">
             {t.emptyIntro} <span className="text-ink">{t.emptyExample}</span>

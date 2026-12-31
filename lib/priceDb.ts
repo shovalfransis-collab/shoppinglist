@@ -88,9 +88,11 @@ export async function searchProducts(query: string, chain: ChainId | null, limit
     .slice(0, limit);
 }
 
-export async function compareBasket(items: { barcode: string; quantity: number }[]): Promise<ChainVerdict[]> {
+export type BasketItem = { barcode: string; quantity: number; alternates?: Partial<Record<ChainId, string>> };
+
+export async function compareBasket(items: BasketItem[]): Promise<ChainVerdict[]> {
   const db = await getDb();
-  const barcodes = [...new Set(items.map((i) => i.barcode))];
+  const barcodes = [...new Set(items.flatMap((i) => [i.barcode, ...Object.values(i.alternates ?? {})]))];
   const docs = await db
     .collection<PriceDoc>("prices")
     .find({ $or: REFERENCE, barcode: { $in: barcodes } }, { projection: { _id: 0, barcode: 1, chain: 1, price: 1 } })
@@ -105,12 +107,13 @@ export async function compareBasket(items: { barcode: string; quantity: number }
   return CHAINS.map(({ id }) => {
     const prices = new Map(docs.filter((d) => d.chain === id).map((d) => [d.barcode, d.price]));
     let total = 0;
-    const missing: string[] = [];
-    for (const item of items) {
-      const price = prices.get(item.barcode);
-      if (price === undefined) missing.push(item.barcode);
+    const missing: number[] = [];
+    items.forEach((item, index) => {
+      // A replacement picked for this chain wins; otherwise the item's own product.
+      const price = prices.get(item.alternates?.[id] ?? item.barcode);
+      if (price === undefined) missing.push(index);
       else total += price * item.quantity;
-    }
+    });
     const fileDate = fileDates.get(id) ?? null;
     return {
       chain: id,

@@ -73,6 +73,9 @@ The UI is available in English and Hebrew (fully right-to-left), with a switch i
 - [x] Grouped, categorized list view
 - [x] Persist the list in the browser (localStorage)
 - [x] Compare prices: link an item to a product (Hebrew name search, chain filter), see the list's total per chain, missing items, data date and a warning if older than 3 days
+- [x] Product picks remembered per item name on this device (next "חלב" is linked by itself)
+- [x] Replacement product per chain when a chain doesn't sell the linked one
+- [x] Tie a list to one chain ("Shop at"): only that chain's total, searches start at that chain
 - [ ] Move an item to a different category by hand
 - [ ] Sync the list across devices (database)
 - [x] Check off / remove items
