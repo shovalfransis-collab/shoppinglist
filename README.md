@@ -49,6 +49,8 @@ Open http://localhost:3000.
 |----------------------|-----------------------------------------|-------------------------------|
 | `OPENROUTER_API_KEY` | https://openrouter.ai/keys              | Server-side only. Never commit it. |
 | `OPENROUTER_MODEL`   | e.g. `openai/gpt-4o-mini`               | Optional, has a default       |
+| `MONGODB_URI`        | MongoDB Atlas (the price database filled by `price-portal-test`) | Server-side only, read-only use. Never commit it. |
+| `MONGODB_DB`         | e.g. `price_portal`                     | Optional, defaults to `price_portal` |
 
 On Vercel, add these under **Project → Settings → Environment Variables**.
 
@@ -70,6 +72,7 @@ The UI is available in English and Hebrew (fully right-to-left), with a switch i
 - [x] `/api/categorize` route calling OpenRouter
 - [x] Grouped, categorized list view
 - [x] Persist the list in the browser (localStorage)
+- [x] Compare prices: link an item to a product (Hebrew name search, chain filter), see the list's total per chain, missing items, data date and a warning if older than 3 days
 - [ ] Move an item to a different category by hand
 - [ ] Sync the list across devices (database)
 - [x] Check off / remove items

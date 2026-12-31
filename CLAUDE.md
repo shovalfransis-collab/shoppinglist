@@ -24,11 +24,14 @@ app/
   layout.tsx               # fonts (incl. Hebrew), metadata, language init script, <I18nProvider>
   globals.css              # color tokens (light + dark), one motion
   api/categorize/route.ts  # server route: items -> categories via OpenRouter
+  api/products/search/route.ts   # GET ?q=&chain= : products by Hebrew name, price per chain (reads MongoDB)
+  api/products/verdict/route.ts  # POST {items:[{barcode,quantity}]} : list total per chain, missing items, data date
 components/
   ShoppingApp.tsx          # owns all lists + localStorage; opens on the picker, shows one list at a time
   ListPicker.tsx           # landing screen: choose / create / delete a list
   ListView.tsx             # one list: Add item bar, category-grouped items, tap an item for its quantity, clear list
   ConfirmDialog.tsx        # "are you sure?" pop-up (native <dialog>) used before clearing or deleting
+  PriceCompare.tsx         # "Compare prices": link items to products, show the total per chain
   LanguageSwitch.tsx       # header language button
 lib/
   parseItem.ts             # "3 zucchinis" -> { name, quantity } and the key used to merge duplicates
@@ -36,6 +39,8 @@ lib/
   categories.ts            # 14 fixed categories (stable id, emoji, color, en/he name) in store-walk order
   i18n/                    # en.ts + he.ts dictionaries, typed helper, useT() hook, lang init script
   openrouter.ts            # server-only fetch wrapper for OpenRouter
+  chains.ts                # the 3 chains, their reference branches, shared price types
+  priceDb.ts               # server-only MongoDB reads of the prices the nightly scan stores (never writes)
 ```
 
 - The AI call happens **only on the server** (`app/api/categorize/route.ts`). The API key must never reach the browser.
@@ -49,6 +54,8 @@ lib/
 
 - `OPENROUTER_API_KEY`: required, server-side only
 - `OPENROUTER_MODEL`: optional, defaults to `openai/gpt-4o-mini`
+- `MONGODB_URI`: needed for price comparison, server-side only (the app only reads prices)
+- `MONGODB_DB`: optional, defaults to `price_portal`
 
 Keep `.env.local` out of git. Keep `.env.example` updated with names only, no values.
 
