@@ -1,0 +1,267 @@
+"use client";
+
+import { useState } from "react";
+import { CHAINS, type ChainId, type ChainVerdict, type ProductHit } from "@/lib/chains";
+import { useLocale, useT, type PriceErrorCode } from "@/lib/i18n";
+import type { Item } from "@/lib/storage";
+
+// Price comparison for one list: link each item to an exact product (by barcode), then see the
+// list's total at each chain's reference branch. Prices come from the nightly scan via our API.
+export default function PriceCompare({
+  items,
+  updateItems,
+}: {
+  items: Item[];
+  updateItems: (updater: (items: Item[]) => Item[]) => void;
+}) {
+  const t = useT();
+  const { locale } = useLocale();
+  const [open, setOpen] = useState(false);
+  const [linking, setLinking] = useState<Item | null>(null); // item whose product search is open
+  const [verdict, setVerdict] = useState<ChainVerdict[] | null>(null);
+  const [error, setError] = useState<PriceErrorCode | null>(null);
+
+  const linked = items.filter((i) => i.barcode);
+
+  async function loadVerdict(list: Item[]) {
+    const withBarcode = list.filter((i) => i.barcode);
+    if (withBarcode.length === 0) {
+      setVerdict(null);
+      return;
+    }
+    try {
+      const res = await fetch("/api/products/verdict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: withBarcode.map((i) => ({ barcode: i.barcode, quantity: i.quantity })) }),
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.chains)) {
+        setVerdict(data.chains);
+        setError(null);
+      } else {
+        setError(data.error in t.prices.errors ? data.error : "db_failed");
+      }
+    } catch {
+      setError("offline");
+    }
+  }
+
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    setLinking(null);
+    if (next) loadVerdict(items);
+  }
+
+  function linkProduct(item: Item, product: ProductHit) {
+    const nextItems = items.map((i) =>
+      i.id === item.id ? { ...i, barcode: product.barcode, productName: product.name } : i,
+    );
+    updateItems(() => nextItems);
+    setLinking(null);
+    loadVerdict(nextItems);
+  }
+
+  const cheapest = verdict
+    ?.filter((v) => v.found > 0)
+    .reduce<ChainVerdict | null>(
+      (best, v) =>
+        best === null || v.found > best.found || (v.found === best.found && v.total < best.total) ? v : best,
+      null,
+    );
+
+  return (
+    <section className="mb-6">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        className="min-h-11 rounded-lg border border-line bg-surface px-4 font-bold"
+      >
+        {open ? t.prices.close : t.prices.open}
+      </button>
+
+      {open && (
+        <div className="mt-3 space-y-4 rounded-xl border border-line bg-surface p-4">
+          <p className="text-muted">{t.prices.intro}</p>
+
+          <ul className="space-y-1">
+            {items.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => setLinking(linking?.id === item.id ? null : item)}
+                  aria-expanded={linking?.id === item.id}
+                  aria-label={item.barcode ? t.prices.changeLink(item.name) : t.prices.linkItem(item.name)}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-start hover:bg-ground"
+                >
+                  <span aria-hidden>{item.barcode ? "✓" : "○"}</span>
+                  <span dir="auto" className="min-w-0 flex-1">
+                    {item.name}
+                    {item.barcode && (
+                      <span dir="auto" className="block text-sm text-muted">
+                        {t.prices.linkedTo(item.productName ?? item.barcode)}
+                      </span>
+                    )}
+                  </span>
+                </button>
+                {linking?.id === item.id && (
+                  <ProductSearch initialQuery={item.name} onPick={(p) => linkProduct(item, p)} />
+                )}
+              </li>
+            ))}
+          </ul>
+
+          {error && (
+            <p role="status" className="text-sm text-danger">
+              {t.prices.errors[error]}
+            </p>
+          )}
+
+          <div>
+            <h3 className="font-display text-xl font-bold">{t.prices.verdictTitle}</h3>
+            {linked.length === 0 || !verdict ? (
+              <p className="mt-1 text-muted">{t.prices.needLinked}</p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {verdict.map((v) => {
+                  const chain = CHAINS.find((c) => c.id === v.chain)!;
+                  const date = v.fileDate
+                    ? new Date(v.fileDate).toLocaleDateString(locale === "he" ? "he-IL" : "en-GB")
+                    : null;
+                  return (
+                    <li key={v.chain} className="rounded-lg border border-line p-3">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="font-bold">
+                          {chain.name[locale]}
+                          {cheapest?.chain === v.chain && (
+                            <span className="ms-2 rounded-md bg-go px-1.5 text-sm text-go-ink">{t.prices.cheapest}</span>
+                          )}
+                        </span>
+                        <span className="font-display text-2xl font-bold">{t.prices.total(v.total.toFixed(2))}</span>
+                      </div>
+                      <p className="text-sm text-muted">
+                        {v.missing.length === 0 ? t.prices.hasAll : t.prices.missingCount(v.missing.length)}
+                        {" · "}
+                        {date ? t.prices.dataDate(date) : t.prices.noDataDate}
+                      </p>
+                      {v.stale && <p className="text-sm text-danger">{t.prices.staleWarning}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="mt-2 text-sm text-muted">{t.prices.reference}</p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ProductSearch({ initialQuery, onPick }: { initialQuery: string; onPick: (p: ProductHit) => void }) {
+  const t = useT();
+  const { locale } = useLocale();
+  const [query, setQuery] = useState(initialQuery);
+  const [chain, setChain] = useState<ChainId | "all">("all");
+  const [results, setResults] = useState<ProductHit[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<PriceErrorCode | null>(null);
+
+  async function search(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const params = new URLSearchParams({ q: query, chain });
+      const res = await fetch(`/api/products/search?${params}`);
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.products)) {
+        setResults(data.products);
+        setError(null);
+      } else {
+        setError(data.error in t.prices.errors ? data.error : "db_failed");
+      }
+    } catch {
+      setError("offline");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="ms-6 mt-2 mb-3 space-y-2">
+      <form onSubmit={search} className="flex flex-wrap gap-2">
+        <label className="sr-only" htmlFor="product-query">
+          {t.prices.searchLabel}
+        </label>
+        <input
+          id="product-query"
+          dir="auto"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t.prices.searchPlaceholder}
+          autoComplete="off"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-line bg-ground px-3"
+        />
+        <label className="sr-only" htmlFor="product-chain">
+          {t.prices.chainFilter}
+        </label>
+        <select
+          id="product-chain"
+          value={chain}
+          onChange={(e) => setChain(e.target.value as ChainId | "all")}
+          className="min-h-11 rounded-lg border border-line bg-ground px-2"
+        >
+          <option value="all">{t.prices.allChains}</option>
+          {CHAINS.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name[locale]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          disabled={busy || query.trim().length < 2}
+          className="min-h-11 rounded-lg bg-go px-4 font-bold text-go-ink disabled:opacity-40"
+        >
+          {busy ? t.prices.searching : t.prices.search}
+        </button>
+      </form>
+
+      {error && (
+        <p role="status" className="text-sm text-danger">
+          {t.prices.errors[error]}
+        </p>
+      )}
+      {results?.length === 0 && <p className="text-sm text-muted">{t.prices.noResults}</p>}
+
+      {results && results.length > 0 && (
+        <ul className="divide-y divide-line">
+          {results.map((p) => (
+            <li key={p.barcode} className="flex items-center gap-2 py-2">
+              <div className="min-w-0 flex-1">
+                <p dir="auto">{p.name}</p>
+                <p className="text-sm text-muted">
+                  {CHAINS.map((c) => (
+                    <span key={c.id} className="me-3 inline-block">
+                      {c.name[locale]}:{" "}
+                      {p.prices[c.id] !== undefined ? t.prices.total(p.prices[c.id]!.toFixed(2)) : t.prices.notSold}
+                    </span>
+                  ))}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onPick(p)}
+                className="min-h-11 shrink-0 rounded-lg border border-line px-3 font-bold"
+              >
+                {t.prices.pick}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

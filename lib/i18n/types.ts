@@ -55,4 +55,36 @@ export type Dictionary = {
   deleteCategoryTitle: (name: string) => string;
   deleteCategoryBody: (count: number) => string;
   deleteCategoryConfirm: string;
+  // Price comparison (prices come from the nightly scan of three chains)
+  prices: {
+    open: string;
+    close: string;
+    intro: string;
+    linkItem: (name: string) => string;
+    changeLink: (name: string) => string;
+    linkedTo: (product: string) => string;
+    searchLabel: string;
+    searchPlaceholder: string;
+    search: string;
+    searching: string;
+    chainFilter: string;
+    allChains: string;
+    noResults: string;
+    pick: string;
+    notSold: string;
+    verdictTitle: string;
+    needLinked: string;
+    cheapest: string;
+    total: (amount: string) => string;
+    hasAll: string;
+    missingCount: (count: number) => string;
+    dataDate: (date: string) => string;
+    noDataDate: string;
+    staleWarning: string;
+    reference: string;
+    errors: Record<PriceErrorCode, string>;
+  };
 };
+
+// Codes the price API can send back; the client translates them.
+export type PriceErrorCode = "bad_request" | "missing_db" | "db_failed" | "offline";

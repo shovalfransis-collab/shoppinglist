@@ -7,6 +7,7 @@ import { MAX_QUANTITY, MIN_QUANTITY, type Item, type ShoppingListData } from "@/
 import { itemKey, parseItem } from "@/lib/parseItem";
 import ConfirmDialog from "./ConfirmDialog";
 import LanguageSwitch from "./LanguageSwitch";
+import PriceCompare from "./PriceCompare";
 
 // "milk, eggs\nbread" -> ["milk", "eggs", "bread"], so a whole list can be pasted at once.
 function splitInput(text: string): string[] {
@@ -201,6 +202,7 @@ export default function ListView({
       </header>
 
       <main className="flex-1 pb-36">
+        {items.length > 0 && <PriceCompare items={items} updateItems={setItems} />}
         {items.length === 0 && (
           <p className="mt-10 max-w-sm text-lg text-muted">
             {t.emptyIntro} <span className="text-ink">{t.emptyExample}</span>

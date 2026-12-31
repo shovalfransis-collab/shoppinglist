@@ -6,7 +6,7 @@ import { he } from "./he";
 import { LANG_STORAGE_KEY } from "./script";
 import { DEFAULT_LOCALE, LOCALES, RTL_LOCALES, type Dictionary, type Locale } from "./types";
 
-export type { Dictionary, ErrorCode, Locale } from "./types";
+export type { Dictionary, ErrorCode, Locale, PriceErrorCode } from "./types";
 
 export const dictionaries: Record<Locale, Dictionary> = { en, he };
 

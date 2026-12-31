@@ -10,6 +10,8 @@ export type Item = {
   category: string | null; // null while the agent is still sorting it
   done: boolean;
   quantity: number; // 1 by default; changed by tapping the item
+  barcode?: string; // set when the item is linked to a product, for price comparison
+  productName?: string; // that product's name as the chain publishes it (Hebrew)
 };
 
 export type ShoppingListData = {
