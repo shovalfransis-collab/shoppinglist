@@ -76,6 +76,7 @@ The UI is available in English and Hebrew (fully right-to-left), with a switch i
 - [x] Product picks remembered per item name on this device (next "חלב" is linked by itself)
 - [x] Replacement product per chain when a chain doesn't sell the linked one
 - [x] Tie a list to one chain ("Shop at"): only that chain's total, searches start at that chain
+- [x] Search finds Hebrew singular and plural ("עגבניות" finds "עגבניה"), plain names first, and joins loose produce that has a different code at each chain
 - [ ] Move an item to a different category by hand
 - [ ] Sync the list across devices (database)
 - [x] Check off / remove items

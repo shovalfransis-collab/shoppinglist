@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { CHAINS, type ChainId, type ChainVerdict, type ProductHit } from "@/lib/chains";
 import { useLocale, useT, type PriceErrorCode } from "@/lib/i18n";
-import { rememberMatch, type Item } from "@/lib/storage";
+import { rememberMatch, type Item, type ProductLink } from "@/lib/storage";
 
 // Price comparison for one list: link each item to an exact product (by barcode), then see the
 // list's total at each chain's reference branch. Prices come from the nightly scan via our API.
@@ -82,14 +82,24 @@ export default function PriceCompare({
   }
 
   function linkProduct(item: Item, product: ProductHit) {
-    // A new main product makes old replacements meaningless.
-    changeItem(item, (i) => ({ ...i, barcode: product.barcode, productName: product.name, alternates: undefined }));
+    // A product joined from several chains (loose produce) brings each chain's own code along as
+    // a replacement; otherwise a new main product makes old replacements meaningless.
+    const alternates: Partial<Record<ChainId, ProductLink>> = {};
+    for (const [c, barcode] of Object.entries(product.barcodes ?? {})) {
+      if (barcode !== product.barcode) alternates[c as ChainId] = { barcode, productName: product.name };
+    }
+    changeItem(item, (i) => ({
+      ...i,
+      barcode: product.barcode,
+      productName: product.name,
+      alternates: Object.keys(alternates).length > 0 ? alternates : undefined,
+    }));
   }
 
   function setReplacement(item: Item, at: ChainId, product: ProductHit | null) {
     changeItem(item, (i) => {
       const alternates = { ...i.alternates };
-      if (product) alternates[at] = { barcode: product.barcode, productName: product.name };
+      if (product) alternates[at] = { barcode: product.barcodes?.[at] ?? product.barcode, productName: product.name };
       else delete alternates[at];
       return { ...i, alternates: Object.keys(alternates).length > 0 ? alternates : undefined };
     });
