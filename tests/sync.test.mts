@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 process.env.MONGODB_DB = "price_portal_ci";
 process.env.MONGODB_SYNC_DB = "shoppinglist_app_ci";
 
-const lists = await import("../app/api/lists/route.ts");
-const one = await import("../app/api/lists/[code]/route.ts");
-const health = await import("../app/api/lists/health/route.ts");
+const lists = await import("../app/api/lists/route");
+const one = await import("../app/api/lists/[code]/route");
+const health = await import("../app/api/lists/health/route");
 
 const ctx = (code: string) => ({ params: Promise.resolve({ code }) }) as never;
 const json = (body: unknown) => JSON.stringify(body);
