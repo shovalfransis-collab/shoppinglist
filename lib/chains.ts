@@ -30,7 +30,7 @@ export type ChainVerdict = {
   chain: ChainId;
   total: number; // sum of price × quantity over the items this chain has
   found: number; // how many of the items have a price here
-  missing: string[]; // barcodes with no price at this chain
+  missing: number[]; // positions (in the request's items) of the items with no price here
   fileDate: string | null; // ISO date of the chain's newest price file
   stale: boolean; // fileDate older than STALE_AFTER_DAYS, or unknown
 };

@@ -25,7 +25,7 @@ app/
   globals.css              # color tokens (light + dark), one motion
   api/categorize/route.ts  # server route: items -> categories via OpenRouter
   api/products/search/route.ts   # GET ?q=&chain= : products by Hebrew name, price per chain (reads MongoDB)
-  api/products/verdict/route.ts  # POST {items:[{barcode,quantity}]} : list total per chain, missing items, data date
+  api/products/verdict/route.ts  # POST {items:[{barcode,quantity,alternates?}]} : list total per chain, missing item positions, data date
 components/
   ShoppingApp.tsx          # owns all lists + localStorage; opens on the picker, shows one list at a time
   ListPicker.tsx           # landing screen: choose / create / delete a list

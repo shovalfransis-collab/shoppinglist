@@ -1,8 +1,9 @@
-import { compareBasket, MissingDbError } from "@/lib/priceDb";
+import { CHAIN_IDS } from "@/lib/chains";
+import { compareBasket, MissingDbError, type BasketItem } from "@/lib/priceDb";
 
 const MAX_ITEMS = 100;
 
-// POST /api/products/verdict  { items: [{ barcode, quantity }] }  ->  { chains: ChainVerdict[] }
+// POST /api/products/verdict  { items: [{ barcode, quantity, alternates?: { <chain>: barcode } }] }  ->  { chains: ChainVerdict[] }
 // Total per chain at its reference branch, the items it doesn't have, and how fresh its data is.
 export async function POST(request: Request) {
   let body: unknown;
@@ -12,13 +13,18 @@ export async function POST(request: Request) {
     return Response.json({ error: "bad_request" }, { status: 400 });
   }
   const raw = (body as { items?: unknown }).items;
-  const items = Array.isArray(raw)
+  const isBarcode = (v: unknown): v is string => typeof v === "string" && /^\d{8,14}$/.test(v);
+  const items: BasketItem[] = Array.isArray(raw)
     ? raw
-        .filter(
-          (v): v is { barcode: string; quantity: number } =>
-            typeof v?.barcode === "string" && /^\d{8,14}$/.test(v.barcode) && Number.isFinite(v?.quantity),
-        )
-        .map((v) => ({ barcode: v.barcode, quantity: Math.min(99, Math.max(1, Math.round(v.quantity))) }))
+        .filter((v) => isBarcode(v?.barcode) && Number.isFinite(v?.quantity))
+        .map((v) => {
+          const alternates: BasketItem["alternates"] = {};
+          for (const chain of CHAIN_IDS) {
+            const alt = v.alternates?.[chain];
+            if (isBarcode(alt)) alternates[chain] = alt;
+          }
+          return { barcode: v.barcode, quantity: Math.min(99, Math.max(1, Math.round(v.quantity))), alternates };
+        })
         .slice(0, MAX_ITEMS)
     : [];
   if (items.length === 0) return Response.json({ error: "bad_request" }, { status: 400 });

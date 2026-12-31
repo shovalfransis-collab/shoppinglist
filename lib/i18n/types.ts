@@ -82,6 +82,16 @@ export type Dictionary = {
     noDataDate: string;
     staleWarning: string;
     reference: string;
+    listChain: string;
+    anyChain: string;
+    remembered: string;
+    replacedBy: (chain: string, product: string) => string;
+    notAt: (item: string) => string;
+    pickReplacement: string;
+    pickReplacementFor: (item: string, chain: string) => string;
+    usingReplacement: (item: string, product: string) => string;
+    removeReplacement: string;
+    removeReplacementFor: (item: string, chain: string) => string;
     errors: Record<PriceErrorCode, string>;
   };
 };
