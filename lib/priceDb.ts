@@ -62,7 +62,7 @@ export async function searchProducts(query: string, chain: ChainId | null, limit
       },
       { projection: { _id: 0, barcode: 1, chain: 1, name: 1, price: 1 } },
     )
-    .limit(600)
+    .limit(1500)
     .toArray();
 
   const byBarcode = new Map<string, ProductHit>();
@@ -73,10 +73,18 @@ export async function searchProducts(query: string, chain: ChainId | null, limit
     if ((d.name ?? "").length > hit.name.length) hit.name = d.name!;
     byBarcode.set(d.barcode, hit);
   }
+  // "חלב" should list milk before "שוקולד חלב": names that start with the first word come first.
+  const first = new RegExp(`^${wordPattern(words[0])}`, "i");
+  const startsWith = (h: ProductHit) => (first.test(normalizeQuery(h.name)) ? 1 : 0);
   return [...byBarcode.values()]
     .filter((h) => chain === null || h.prices[chain] !== undefined)
-    // Products sold at more chains first (they can be compared), then by name.
-    .sort((a, b) => Object.keys(b.prices).length - Object.keys(a.prices).length || a.name.localeCompare(b.name, "he"))
+    // Then products sold at more chains (they can be compared), then by name.
+    .sort(
+      (a, b) =>
+        startsWith(b) - startsWith(a) ||
+        Object.keys(b.prices).length - Object.keys(a.prices).length ||
+        a.name.localeCompare(b.name, "he"),
+    )
     .slice(0, limit);
 }
 
