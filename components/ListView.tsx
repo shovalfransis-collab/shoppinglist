@@ -9,6 +9,7 @@ import { itemKey, parseItem } from "@/lib/parseItem";
 import ConfirmDialog from "./ConfirmDialog";
 import LanguageSwitch from "./LanguageSwitch";
 import PriceCompare from "./PriceCompare";
+import SharePanel from "./SharePanel";
 
 // "milk, eggs\nbread" -> ["milk", "eggs", "bread"], so a whole list can be pasted at once.
 function splitInput(text: string): string[] {
@@ -22,11 +23,17 @@ export default function ListView({
   list,
   updateItems,
   setChain,
+  onShare,
+  onStopSharing,
+  syncProblem,
   onBack,
 }: {
   list: ShoppingListData;
   updateItems: (updater: (items: Item[]) => Item[]) => void;
   setChain: (chain: ChainId | null) => void;
+  onShare: () => Promise<boolean>;
+  onStopSharing: () => void;
+  syncProblem: boolean;
   onBack: () => void;
 }) {
   const items = list.items;
@@ -206,6 +213,7 @@ export default function ListView({
       </header>
 
       <main className="flex-1 pb-36">
+        <SharePanel list={list} onShare={onShare} onStopSharing={onStopSharing} syncProblem={syncProblem} />
         {items.length > 0 && <PriceCompare items={items} updateItems={setItems} chain={list.chain ?? null} setChain={setChain} />}
         {items.length === 0 && (
           <p className="mt-10 max-w-sm text-lg text-muted">

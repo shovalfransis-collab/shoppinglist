@@ -25,6 +25,9 @@ app/
   globals.css              # color tokens (light + dark), one motion
   api/categorize/route.ts  # server route: items -> categories via OpenRouter
   api/products/search/route.ts   # GET ?q=&chain= : products by Hebrew name, price per chain (reads MongoDB)
+  api/lists/route.ts             # POST {list} : turn on sync, returns a random code (database shoppinglist_app)
+  api/lists/[code]/route.ts      # GET / PUT one shared list by code (newest save wins)
+  api/lists/health/route.ts      # GET : can save lists, prices still read-only
   api/products/verdict/route.ts  # POST {items:[{barcode,quantity,alternates?}]} : list total per chain, missing item positions, data date
 components/
   ShoppingApp.tsx          # owns all lists + localStorage; opens on the picker, shows one list at a time
@@ -40,6 +43,9 @@ lib/
   i18n/                    # en.ts + he.ts dictionaries, typed helper, useT() hook, lang init script
   openrouter.ts            # server-only fetch wrapper for OpenRouter
   chains.ts                # the 3 chains, their reference branches, shared price types
+  mongo.ts                 # server-only shared MongoDB client (MONGODB_URI)
+  syncDb.ts                # server-only shared lists in shoppinglist_app (the only database the app writes)
+  sync.ts                  # client side of list sync
   priceDb.ts               # server-only MongoDB reads of the prices the nightly scan stores (never writes)
 ```
 
@@ -54,7 +60,7 @@ lib/
 
 - `OPENROUTER_API_KEY`: required, server-side only
 - `OPENROUTER_MODEL`: optional, defaults to `openai/gpt-4o-mini`
-- `MONGODB_URI`: needed for price comparison, server-side only (the app only reads prices)
+- `MONGODB_URI`: needed for price comparison and list sync, server-side only (reads prices, writes only to shoppinglist_app)
 - `MONGODB_DB`: optional, defaults to `price_portal`
 
 Keep `.env.local` out of git. Keep `.env.example` updated with names only, no values.

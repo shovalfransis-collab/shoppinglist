@@ -49,8 +49,9 @@ Open http://localhost:3000.
 |----------------------|-----------------------------------------|-------------------------------|
 | `OPENROUTER_API_KEY` | https://openrouter.ai/keys              | Server-side only. Never commit it. |
 | `OPENROUTER_MODEL`   | e.g. `openai/gpt-4o-mini`               | Optional, has a default       |
-| `MONGODB_URI`        | MongoDB Atlas (the price database filled by `price-portal-test`) | Server-side only, read-only use. Never commit it. |
+| `MONGODB_URI`        | MongoDB Atlas (the price database filled by `price-portal-test`) | Server-side only. Read on `price_portal`, read and write on `shoppinglist_app` only. Never commit it. |
 | `MONGODB_DB`         | e.g. `price_portal`                     | Optional, defaults to `price_portal` |
+| `MONGODB_SYNC_DB`    | e.g. `shoppinglist_app`                 | Optional, defaults to `shoppinglist_app`. The only database the app writes to (shared lists) |
 
 On Vercel, add these under **Project → Settings → Environment Variables**.
 
@@ -76,6 +77,8 @@ The UI is available in English and Hebrew (fully right-to-left), with a switch i
 - [x] Product picks remembered per item name on this device (next "חלב" is linked by itself)
 - [x] Replacement product per chain when a chain doesn't sell the linked one
 - [x] Tie a list to one chain ("Shop at"): only that chain's total, searches start at that chain
+- [x] Share and sync a list between devices by link (stored in the database `shoppinglist_app`; anyone with the link can see and change that list)
+- [x] Search finds Hebrew singular and plural ("עגבניות" finds "עגבניה"), plain names first, and joins loose produce that has a different code at each chain
 - [ ] Move an item to a different category by hand
 - [ ] Sync the list across devices (database)
 - [x] Check off / remove items

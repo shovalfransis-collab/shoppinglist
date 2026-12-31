@@ -19,3 +19,22 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  sync-test:
+    # List sync against a throwaway MongoDB in the runner (never the real database).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mongo:
+        image: mongo:8.0
+        ports: ["27017:27017"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx tsx tests/sync.test.mts
+        env:
+          MONGODB_URI: mongodb://localhost:27017

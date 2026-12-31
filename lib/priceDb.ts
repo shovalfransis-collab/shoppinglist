@@ -2,31 +2,14 @@
 // MongoDB. Never import this from a client component: it reads the secret MONGODB_URI.
 // The app only READS prices; it never scrapes or writes them.
 
-import { MongoClient, type Db } from "mongodb";
+import type { Db } from "mongodb";
 import { CHAINS, STALE_AFTER_DAYS, type ChainId, type ChainVerdict, type ProductHit } from "./chains";
+import { getClient, MissingDbError, PRICE_DB } from "./mongo";
 
-export class MissingDbError extends Error {
-  constructor() {
-    super("MONGODB_URI is not set");
-  }
-}
-
-// One client per server instance, reused across requests (and across hot reloads in dev).
-const globalForMongo = globalThis as unknown as { mongoClient?: Promise<MongoClient> };
+export { MissingDbError };
 
 async function getDb(): Promise<Db> {
-  const uri = process.env.MONGODB_URI?.trim();
-  if (!uri) throw new MissingDbError();
-  // A failed connection (wrong password, network) must not stay cached, or every later request
-  // on this server instance would fail too: forget it so the next request tries again.
-  globalForMongo.mongoClient ??= new MongoClient(uri, { serverSelectionTimeoutMS: 10000 })
-    .connect()
-    .catch((err) => {
-      globalForMongo.mongoClient = undefined;
-      throw err;
-    });
-  const client = await globalForMongo.mongoClient;
-  return client.db(process.env.MONGODB_DB || "price_portal");
+  return (await getClient()).db(PRICE_DB());
 }
 
 // Only the reference branch of each chain counts (other branches' rows are not comparable).
@@ -49,6 +32,65 @@ function wordPattern(word: string): string {
   return [...word].map(escapeRegex).join(`["'׳״]?`);
 }
 
+const HEBREW = /[\u0590-\u05FF]/;
+
+// Hebrew singular and plural differ at the end of the word ("עגבניות" in a list, "עגבניה" in the
+// price file; "תפוחי אדמה" vs "תפוח אדמה"). Searching for the stem finds both forms.
+export function stem(word: string): string {
+  if (!HEBREW.test(word) || word.length < 4) return word;
+  if (word.endsWith("ות") || word.endsWith("ים")) return word.slice(0, -2);
+  if (word.endsWith("ה") || word.endsWith("י")) return word.slice(0, -1);
+  return word;
+}
+
+// The whole-word forms of a search word that count as "the same word" when ranking.
+function wordForms(word: string): Set<string> {
+  const s = stem(word);
+  return new Set([word, s, `${s}ה`, `${s}ות`, `${s}ים`]);
+}
+
+// Ranking: names that start with the searched word (in any of its forms) first, then names with
+// nothing beyond the searched words (plain "עגבניה" before canned tomatoes), then products sold at
+// more chains (comparable), then by name.
+export function rankHits(hits: ProductHit[], words: string[]): ProductHit[] {
+  const firstForms = wordForms(words[0]);
+  const queryForms = words.map(wordForms);
+  const nameWords = (h: ProductHit) => normalizeQuery(h.name).split(" ");
+  const startsWith = (h: ProductHit) => (firstForms.has(nameWords(h)[0]) ? 1 : 0);
+  const plain = (h: ProductHit) =>
+    nameWords(h).every((w) => queryForms.some((forms) => forms.has(w)) || /^[\d%.,]+$/.test(w)) ? 1 : 0;
+  const key = (h: ProductHit) => [startsWith(h), plain(h), Object.keys(h.prices).length];
+  return hits.sort((a, b) => {
+    const ka = key(a);
+    const kb = key(b);
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return kb[i] - ka[i];
+    return a.name.localeCompare(b.name, "he");
+  });
+}
+
+// Join products whose names are exactly the same but that no chain sells both of (loose produce:
+// each chain gives "מלפפון" its own in-store code). The joined hit keeps each chain's barcode.
+export function joinSameName(hits: ProductHit[]): ProductHit[] {
+  const out: ProductHit[] = [];
+  const byName = new Map<string, ProductHit>();
+  for (const hit of hits) {
+    const name = normalizeQuery(hit.name);
+    const other = byName.get(name);
+    const overlap = other && Object.keys(hit.prices).some((c) => c in other.prices);
+    if (other && !overlap) {
+      other.barcodes ??= Object.fromEntries(Object.keys(other.prices).map((c) => [c, other.barcode]));
+      for (const c of Object.keys(hit.prices) as ChainId[]) {
+        other.prices[c] = hit.prices[c];
+        other.barcodes[c] = hit.barcode;
+      }
+      continue;
+    }
+    if (!other) byName.set(name, hit);
+    out.push(hit);
+  }
+  return out;
+}
+
 export async function searchProducts(query: string, chain: ChainId | null, limit = 20): Promise<ProductHit[]> {
   const words = normalizeQuery(query).split(" ").filter(Boolean).slice(0, 5);
   if (words.length === 0) return [];
@@ -58,7 +100,7 @@ export async function searchProducts(query: string, chain: ChainId | null, limit
     .find(
       {
         $or: REFERENCE,
-        $and: words.map((w) => ({ name: { $regex: wordPattern(w), $options: "i" } })),
+        $and: words.map((w) => ({ name: { $regex: wordPattern(stem(w)), $options: "i" } })),
       },
       { projection: { _id: 0, barcode: 1, chain: 1, name: 1, price: 1 } },
     )
@@ -73,18 +115,8 @@ export async function searchProducts(query: string, chain: ChainId | null, limit
     if ((d.name ?? "").length > hit.name.length) hit.name = d.name!;
     byBarcode.set(d.barcode, hit);
   }
-  // "חלב" should list milk before "שוקולד חלב": names that start with the first word come first.
-  const first = new RegExp(`^${wordPattern(words[0])}`, "i");
-  const startsWith = (h: ProductHit) => (first.test(normalizeQuery(h.name)) ? 1 : 0);
-  return [...byBarcode.values()]
+  return rankHits(joinSameName([...byBarcode.values()]), words)
     .filter((h) => chain === null || h.prices[chain] !== undefined)
-    // Then products sold at more chains (they can be compared), then by name.
-    .sort(
-      (a, b) =>
-        startsWith(b) - startsWith(a) ||
-        Object.keys(b.prices).length - Object.keys(a.prices).length ||
-        a.name.localeCompare(b.name, "he"),
-    )
     .slice(0, limit);
 }
 

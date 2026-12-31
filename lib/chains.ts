@@ -24,6 +24,9 @@ export type ProductHit = {
   barcode: string;
   name: string;
   prices: Partial<Record<ChainId, number>>;
+  // Loose produce has a different in-store code at each chain. When products with exactly the
+  // same name are joined into one hit, this holds each chain's own barcode.
+  barcodes?: Partial<Record<ChainId, string>>;
 };
 
 export type ChainVerdict = {
