@@ -17,7 +17,14 @@ const globalForMongo = globalThis as unknown as { mongoClient?: Promise<MongoCli
 async function getDb(): Promise<Db> {
   const uri = process.env.MONGODB_URI?.trim();
   if (!uri) throw new MissingDbError();
-  globalForMongo.mongoClient ??= new MongoClient(uri, { serverSelectionTimeoutMS: 10000 }).connect();
+  // A failed connection (wrong password, network) must not stay cached, or every later request
+  // on this server instance would fail too: forget it so the next request tries again.
+  globalForMongo.mongoClient ??= new MongoClient(uri, { serverSelectionTimeoutMS: 10000 })
+    .connect()
+    .catch((err) => {
+      globalForMongo.mongoClient = undefined;
+      throw err;
+    });
   const client = await globalForMongo.mongoClient;
   return client.db(process.env.MONGODB_DB || "price_portal");
 }
